@@ -366,7 +366,7 @@ tr:hover td{background:#FBF8F1;}
 <section class="panel" id="tab-events">
   <div class="toolbar">
     <h2 class="section-title" style="margin:0;">Events</h2>
-    <button class="btn btn-primary btn-sm admin-only" onclick="showNewEventModal()">+ New Event</button>
+    <button class="btn btn-primary btn-sm" id="newEventBtn" onclick="showNewEventModal()">+ New Event</button>
   </div>
   <div id="eventsList"></div>
 
@@ -754,13 +754,13 @@ function doLogout(){
 
 function applyRoleUI(){
   const isAdmin = currentUser && currentUser.role==='admin';
+  // Hide/show all admin-only elements
   document.querySelectorAll('.admin-only').forEach(el=>{
-    if(el.tagName==='BUTTON'||el.tagName==='SECTION'||el.tagName==='TH'||el.tagName==='TD'){
-      el.style.display = isAdmin ? '' : 'none';
-    } else {
-      el.style.display = isAdmin ? '' : 'none';
-    }
+    el.style.display = isAdmin ? '' : 'none';
   });
+  // The + New Event button is always visible but only functional for admins
+  const newEvBtn = document.getElementById('newEventBtn');
+  if(newEvBtn) newEvBtn.style.display = isAdmin ? '' : 'none';
   if(!isAdmin) showTab('scan');
 }
 
@@ -902,6 +902,8 @@ function createEvent(){
   events.push(ev);
   activeEventId = ev.id;
   saveLocal();
+  // Clear the form
+  document.getElementById('newEvName').value = '';
   closeNewEventModal();
   renderEvents();
   updateScanBar();
@@ -1417,9 +1419,6 @@ function openModal(title,body,cb){
   document.getElementById('modalConfirmBtn').onclick=()=>{ closeModal(); if(_modalCb)_modalCb(); };
 }
 function closeModal(){ document.getElementById('confirmModal').classList.remove('open'); }
-document.getElementById('confirmModal').addEventListener('click',e=>{ if(e.target===document.getElementById('confirmModal')) closeModal(); });
-document.getElementById('newEventModal').addEventListener('click',e=>{ if(e.target===document.getElementById('newEventModal')) closeNewEventModal(); });
-document.getElementById('newEvMode').addEventListener('change',function(){ document.getElementById('newEvPmRow').style.display=this.value==='AM_ONLY'?'none':''; });
 
 /* ---------- TOAST ---------- */
 function showToast(msg,type=''){
@@ -1436,6 +1435,15 @@ function showToast(msg,type=''){
 // Simple inline member manage inside admin
 window.addEventListener('load',()=>{
   loadLocal();
+
+  // Modal backdrop close
+  document.getElementById('confirmModal').addEventListener('click',e=>{ if(e.target===document.getElementById('confirmModal')) closeModal(); });
+  document.getElementById('newEventModal').addEventListener('click',e=>{ if(e.target===document.getElementById('newEventModal')) closeNewEventModal(); });
+  // New event mode toggle
+  document.getElementById('newEvMode').addEventListener('change',function(){
+    document.getElementById('newEvPmRow').style.display = this.value==='AM_ONLY' ? 'none' : '';
+  });
+
   // inject member management into admin tab
   const adminTab=document.getElementById('tab-admin');
   if(adminTab){
