@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>OrgTrack</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+:root{
+  --navy:#1B2A4A; --navy-light:#2C4270; --paper:#FAF6EE;
+  --paper-line:#E5DCC9; --orange:#E8743B; --green:#2D6A4F;
+  --red:#C4453A; --ink:#2A2A2A; --muted:#8A8576; --card:#FFFFFF; --yellow:#F4C542;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;font-family:'Inter',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh;overscroll-behavior:none;}
+
+/* ===== LOGIN ===== */
+#loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--navy);padding:20px;}
+.login-box{background:#fff;border-radius:20px;padding:36px 28px;width:100%;max-width:380px;box-shadow:0 20px 60px rgba(0,0,0,0.35);}
+.login-brand{font-family:'Oswald',sans-serif;font-size:2rem;font-weight:700;color:var(--navy);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px;}
+.login-sub{font-family:'Space Mono',monospace;font-size:.7rem;color:var(--orange);letter-spacing:.1em;margin-bottom:26px;}
+.login-box label{display:block;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:5px;}
+.login-box input{width:100%;padding:13px 14px;border:1.5px solid var(--paper-line);border-radius:10px;font-size:1rem;color:var(--ink);margin-bottom:14px;-webkit-appearance:none;}
+.login-box input:focus{outline:none;border-color:var(--orange);}
+#loginError{font-size:.8rem;color:var(--red);margin-bottom:10px;display:none;}
+.login-hint{font-size:.72rem;color:var(--muted);margin-top:14px;line-height:1.7;background:#f8f6f2;border-radius:8px;padding:10px 12px;}
+
+/* ===== HEADER ===== */
+header.app-head{background:var(--navy);color:#fff;padding:12px 16px 0;position:sticky;top:0;z-index:50;box-shadow:0 2px 10px rgba(0,0,0,.18);}
+.brand{display:flex;align-items:center;gap:10px;padding-bottom:10px;}
+.brand h1{font-family:'Oswald',sans-serif;font-weight:700;font-size:1.3rem;letter-spacing:.04em;margin:0;text-transform:uppercase;}
+.brand .tag{font-family:'Space Mono',monospace;font-size:.65rem;color:var(--orange);display:none;}
+@media(min-width:500px){.brand .tag{display:inline;}}
+.brand .spacer{flex:1;}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(45,106,79,.4);animation:pulse 2s infinite;flex-shrink:0;}
+.sync-dot.offline{background:var(--red);animation:none;}
+.sync-dot.syncing{background:var(--yellow);animation:none;}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(45,106,79,.4);}70%{box-shadow:0 0 0 7px rgba(45,106,79,0);}100%{box-shadow:0 0 0 0 rgba(45,106,79,0);}}
+.user-pill{font-family:'Space Mono',monospace;font-size:.65rem;background:rgba(255,255,255,.12);padding:4px 10px;border-radius:20px;display:flex;align-items:center;gap:6px;max-width:160px;overflow:hidden;}
+.user-pill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.role-badge{background:var(--orange);color:#fff;font-size:.6rem;padding:2px 6px;border-radius:8px;text-transform:uppercase;flex-shrink:0;}
+
+/* ===== BOTTOM NAV (mobile) ===== */
+nav.bottom-nav{
+  display:flex;position:fixed;bottom:0;left:0;right:0;
+  background:var(--navy);z-index:60;
+  padding-bottom:var(--safe-bottom);
+  box-shadow:0 -2px 12px rgba(0,0,0,.2);
+  overflow-x:auto;
+}
+nav.bottom-nav button{
+  flex:1;min-width:56px;border:none;background:none;color:#8fa3c8;
+  padding:10px 4px 8px;font-size:.55rem;font-family:'Inter',sans-serif;
+  font-weight:600;text-transform:uppercase;letter-spacing:.03em;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:3px;transition:color .15s;
+}
+nav.bottom-nav button .nav-icon{font-size:1.2rem;line-height:1;}
+nav.bottom-nav button.active{color:var(--orange);}
+nav.bottom-nav button.hidden-tab{display:none;}
+
+/* ===== DESKTOP TABS (fallback top nav) ===== */
+nav.top-tabs{display:none;}
+@media(min-width:900px){
+  nav.bottom-nav{display:none;}
+  nav.top-tabs{display:flex;gap:3px;overflow-x:auto;padding-bottom:0;}
+  nav.top-tabs button{font-family:'Oswald',sans-serif;background:var(--navy-light);color:#cfd6e8;border:none;padding:9px 15px 7px;border-radius:8px 8px 0 0;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;white-space:nowrap;transition:background .15s;}
+  nav.top-tabs button.active{background:var(--paper);color:var(--navy);}
+  nav.top-tabs button:hover:not(.active){background:#3A5283;color:#fff;}
+  nav.top-tabs button.hidden-tab{display:none;}
+  main{padding-bottom:40px!important;}
+}
+
+/* ===== MAIN ===== */
+main{max-width:900px;margin:0 auto;padding:18px 14px 90px;}
+.panel{display:none;}
+.panel.active{display:block;animation:fade .2s ease;}
+@keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+/* ===== GUIDE PANEL ===== */
+.guide-step{background:#fff;border-radius:12px;border-left:4px solid var(--orange);padding:16px 18px;margin-bottom:14px;}
+.guide-step .step-num{font-family:'Oswald',sans-serif;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--orange);margin-bottom:4px;}
+.guide-step h3{font-family:'Oswald',sans-serif;font-size:1rem;color:var(--navy);margin:0 0 8px;text-transform:uppercase;}
+.guide-step p,.guide-step li{font-size:.85rem;color:var(--ink);line-height:1.6;margin:0 0 6px;}
+.guide-step code{background:#f1ece0;padding:2px 7px;border-radius:4px;font-family:'Space Mono',monospace;font-size:.8rem;}
+.guide-step ul{margin:6px 0 0 18px;padding:0;}
+.guide-tip{background:#E3F1EA;border-radius:8px;padding:10px 14px;font-size:.8rem;color:var(--green);margin-top:8px;}
+.guide-warn{background:#FEF3E2;border-radius:8px;padding:10px 14px;font-size:.8rem;color:#9a6200;margin-top:8px;}
+
+/* ===== COMMON COMPONENTS ===== */
+h2.section-title{font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.05em;font-size:1rem;color:var(--navy);border-bottom:3px solid var(--orange);display:inline-block;padding-bottom:3px;margin:0 0 14px;}
+.card{background:var(--card);border:1px solid var(--paper-line);border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.04);}
+label{display:block;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:5px;}
+input,select{width:100%;padding:11px 13px;border:1.5px solid var(--paper-line);border-radius:8px;font-family:'Inter',sans-serif;font-size:.95rem;background:#fff;color:var(--ink);margin-bottom:12px;-webkit-appearance:none;appearance:none;}
+input:focus,select:focus{outline:none;border-color:var(--orange);}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 0l6 8 6-8z' fill='%238A8576'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px;}
+.btn{font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.05em;font-size:.8rem;border:none;border-radius:8px;padding:11px 20px;cursor:pointer;transition:transform .08s,box-shadow .12s;white-space:nowrap;}
+.btn:active{transform:scale(.96);}
+.btn-primary{background:var(--orange);color:#fff;}
+.btn-primary:hover{box-shadow:0 3px 10px rgba(232,116,59,.35);}
+.btn-navy{background:var(--navy);color:#fff;}
+.btn-green{background:var(--green);color:#fff;}
+.btn-ghost{background:transparent;border:1.5px solid var(--navy);color:var(--navy);}
+.btn-danger{background:var(--red);color:#fff;}
+.btn-sm{padding:8px 14px;font-size:.72rem;}
+.btn-xs{padding:5px 10px;font-size:.65rem;}
+.btn-full{width:100%;text-align:center;padding:14px;}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@media(max-width:500px){.grid2{grid-template-columns:1fr;}}
+
+/* ===== STATS ===== */
+.stat-row{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;}
+@media(min-width:500px){.stat-row{grid-template-columns:repeat(4,1fr);}}
+.stat{background:var(--card);border:1px solid var(--paper-line);border-radius:10px;padding:12px 14px;}
+.stat .num{font-family:'Oswald',sans-serif;font-size:1.5rem;color:var(--navy);font-weight:700;}
+.stat .lbl{font-size:.65rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);}
+.stat.s-green .num{color:var(--green);}
+.stat.s-red .num{color:var(--red);}
+.stat.s-orange .num{color:var(--orange);}
+
+/* ===== PILLS / BADGES ===== */
+.pill{display:inline-block;padding:3px 9px;border-radius:20px;font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;}
+.pill-present{background:#E3F1EA;color:var(--green);}
+.pill-absent{background:#FBE7E5;color:var(--red);}
+.pill-late{background:#FEF3E2;color:var(--orange);}
+.pill-none{background:#EEEDE9;color:var(--muted);}
+.pill-admin{background:#e8eaf6;color:#3949ab;}
+.pill-verifier{background:#e8f5e9;color:#2e7d32;}
+.pill-paid{background:#E3F1EA;color:var(--green);}
+.pill-unpaid{background:#FBE7E5;color:var(--red);}
+.pill-open{background:#e8f5e9;color:#2e7d32;}
+.pill-closed{background:#FBE7E5;color:var(--red);}
+.fine{font-family:'Space Mono',monospace;font-weight:700;color:var(--red);}
+.fine.zero{color:var(--muted);font-weight:400;}
+.badge-id{font-family:'Space Mono',monospace;background:#F1ECE0;padding:2px 7px;border-radius:4px;font-size:.72rem;}
+
+/* ===== TABLES ===== */
+table{width:100%;border-collapse:collapse;font-size:.78rem;}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--paper-line);}
+th{font-family:'Oswald',sans-serif;text-transform:uppercase;font-size:.62rem;letter-spacing:.05em;color:var(--navy);background:#F1ECE0;position:sticky;top:0;z-index:2;}
+tr:hover td{background:#FBF8F1;}
+.table-wrap{overflow-x:auto;max-height:420px;border:1px solid var(--paper-line);border-radius:10px;}
+.empty-state{text-align:center;padding:32px 16px;color:var(--muted);font-size:.85rem;}
+.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+
+/* ===== SCAN SCREEN ===== */
+.scan-session-bar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.scan-option{border:2px solid var(--paper-line);border-radius:12px;padding:14px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;}
+.scan-option.selected{border-color:var(--orange);background:#fff8f4;}
+.scan-option .opt-label{font-family:'Oswald',sans-serif;text-transform:uppercase;font-size:.75rem;letter-spacing:.05em;color:var(--muted);}
+.scan-option .opt-val{font-family:'Oswald',sans-serif;font-size:1.1rem;color:var(--navy);font-weight:600;}
+.scan-option.selected .opt-label,.scan-option.selected .opt-val{color:var(--orange);}
+
+#scannerContainer{position:relative;border-radius:16px;overflow:hidden;background:#000;margin-bottom:12px;}
+#html5qr-code-full-region{width:100%!important;}
+#html5qr-code-full-region img{display:none!important;}
+#html5qr-code-full-region video{border-radius:16px;}
+.scanner-overlay{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;display:flex;align-items:center;justify-content:center;}
+.scanner-frame{width:200px;height:200px;border:3px solid var(--orange);border-radius:16px;box-shadow:0 0 0 2000px rgba(0,0,0,.45);}
+
+#scanFeedback{border-radius:12px;padding:14px 16px;margin-bottom:10px;text-align:center;font-weight:600;font-size:.9rem;display:none;}
+#scanFeedback.ok{background:#E3F1EA;color:var(--green);display:block;}
+#scanFeedback.err{background:#FBE7E5;color:var(--red);display:block;}
+#scanFeedback.warn{background:#FEF3E2;color:var(--orange);display:block;}
+
+.recent-scan-item{padding:10px 12px;border-bottom:1px solid var(--paper-line);display:flex;align-items:center;gap:10px;}
+.recent-scan-item .rs-time{font-family:'Space Mono',monospace;font-size:.65rem;color:var(--muted);flex-shrink:0;}
+.recent-scan-item .rs-name{font-size:.82rem;font-weight:600;}
+.recent-scan-item .rs-action{font-size:.65rem;}
+
+/* ===== ID CARD ===== */
+.idcard{background:linear-gradient(135deg,var(--navy) 0%,var(--navy-light) 100%);color:#fff;border-radius:14px;padding:16px;width:100%;max-width:260px;position:relative;overflow:hidden;}
+.idcard::before{content:"";position:absolute;top:-30px;right:-30px;width:100px;height:100px;background:var(--orange);border-radius:50%;opacity:.18;}
+.idcard .org{font-family:'Oswald',sans-serif;text-transform:uppercase;font-size:.62rem;letter-spacing:.12em;color:var(--orange);}
+.idcard .name{font-family:'Oswald',sans-serif;font-size:1rem;margin:4px 0 2px;text-transform:uppercase;}
+.idcard .meta{font-size:.68rem;color:#cfd6e8;margin-bottom:2px;}
+.idcard .idnum{margin-top:8px;font-family:'Space Mono',monospace;font-size:.72rem;background:rgba(255,255,255,.1);padding:4px 8px;border-radius:5px;display:inline-block;}
+.idcard .qr-embed{margin-top:8px;background:#fff;border-radius:6px;padding:4px;display:inline-block;}
+
+/* ===== EVENTS LIST ===== */
+.event-card{background:#fff;border:1px solid var(--paper-line);border-radius:12px;padding:14px 16px;margin-bottom:10px;cursor:pointer;transition:box-shadow .15s,border-color .15s;display:flex;align-items:center;gap:12px;}
+.event-card:hover{box-shadow:0 3px 12px rgba(0,0,0,.08);border-color:var(--orange);}
+.event-card .ev-icon{font-size:1.6rem;flex-shrink:0;}
+.event-card .ev-name{font-family:'Oswald',sans-serif;font-size:1rem;text-transform:uppercase;color:var(--navy);}
+.event-card .ev-meta{font-size:.75rem;color:var(--muted);}
+.event-card .ev-status{margin-left:auto;flex-shrink:0;}
+
+/* ===== ATTENDANCE BAR ===== */
+.att-bar-wrap{background:var(--paper-line);border-radius:8px;height:18px;overflow:hidden;margin-bottom:6px;}
+.att-bar-fill{height:100%;background:var(--green);border-radius:8px;transition:width .4s;}
+
+/* ===== OFFLINE BANNER ===== */
+#offlineBanner{position:fixed;top:0;left:0;right:0;background:var(--orange);color:#fff;text-align:center;font-size:.75rem;padding:7px;z-index:200;display:none;font-family:'Space Mono',monospace;}
+#offlineBanner.show{display:block;}
+
+/* ===== TOAST ===== */
+#toastContainer{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:300;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:90%;max-width:340px;}
+@media(min-width:900px){#toastContainer{bottom:24px;}}
+.toast{background:var(--navy);color:#fff;padding:10px 18px;border-radius:12px;font-family:'Space Mono',monospace;font-size:.75rem;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.2);animation:toastin .2s ease;pointer-events:all;width:100%;}
+.toast.success{background:var(--green);}
+.toast.error{background:var(--red);}
+.toast.warning{background:var(--orange);}
+@keyframes toastin{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+
+/* ===== MODAL ===== */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:250;display:none;align-items:flex-end;justify-content:center;padding:0;}
+@media(min-width:600px){.modal-overlay{align-items:center;padding:20px;}}
+.modal-overlay.open{display:flex;}
+.modal-box{background:#fff;border-radius:20px 20px 0 0;padding:24px 22px 32px;width:100%;max-width:480px;box-shadow:0 -8px 40px rgba(0,0,0,.18);}
+@media(min-width:600px){.modal-box{border-radius:16px;padding:26px;}}
+.modal-box h3{font-family:'Oswald',sans-serif;text-transform:uppercase;font-size:.95rem;color:var(--navy);margin:0 0 10px;}
+.modal-box p{font-size:.85rem;color:var(--muted);margin:0 0 18px;}
+
+/* ===== PRINT ===== */
+@media print{
+  body{background:#fff!important;background-image:none!important;}
+  header.app-head,nav.bottom-nav,nav.top-tabs,#offlineBanner,#toastContainer,.no-print,footer{display:none!important;}
+  .panel{display:block!important;}
+  .panel:not(.print-target){display:none!important;}
+  .table-wrap{max-height:none!important;overflow:visible!important;}
+  main{padding:0!important;}
+  .idcard{page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  #idCardGrid{display:flex!important;flex-wrap:wrap;gap:10px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-brand">OrgTrack</div>
+    <div class="login-sub">// attendance &amp; fines system</div>
+    <label>Username</label>
+    <input id="loginUsername" type="text" placeholder="username" autocomplete="username" inputmode="text">
+    <label>Password</label>
+    <input id="loginPassword" type="password" placeholder="password" autocomplete="current-password">
+    <div id="loginError">❌ Wrong username or password.</div>
+    <button class="btn btn-primary btn-full" onclick="doLogin()">Sign In</button>
+    <div class="login-hint">
+      <strong>Default accounts:</strong><br>
+      admin / admin123 &nbsp;·&nbsp; verifier1 / scan123<br>
+      verifier2 / scan456 &nbsp;·&nbsp; verifier3 / scan789<br>
+      <em>Change in Admin tab after first login.</em>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MAIN APP ===== -->
+<div id="mainApp" style="display:none;">
+
+<div id="offlineBanner">📶 Offline — <span id="queueCount">0</span> scan(s) queued. Will sync when back online.</div>
+
+<header class="app-head">
+  <div class="brand">
+    <h1>OrgTrack</h1>
+    <span class="tag">// v3</span>
+    <span class="spacer"></span>
+    <span id="syncIndicator" class="sync-dot"></span>
+    <span class="user-pill"><span id="headerUsername">—</span><span id="headerRoleBadge" class="role-badge">—</span></span>
+    <button class="btn btn-danger btn-xs no-print" onclick="doLogout()" style="margin-left:6px;">Out</button>
+  </div>
+  <!-- Desktop top tabs -->
+  <nav class="top-tabs" id="topNav">
+    <button class="active" data-tab="guide">📖 Guide</button>
+    <button data-tab="events">📅 Events</button>
+    <button data-tab="scan">📷 Scan</button>
+    <button data-tab="attendance">📋 Attendance</button>
+    <button data-tab="dashboard">📊 Dashboard</button>
+    <button data-tab="fines">💰 Fines</button>
+    <button data-tab="ids" class="admin-only">🪪 Print IDs</button>
+    <button data-tab="setup" class="admin-only">⚙️ Setup</button>
+    <button data-tab="admin" class="admin-only">👤 Admin</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ===== TAB: GUIDE ===== -->
+<section class="panel active" id="tab-guide">
+  <h2 class="section-title">How to Use OrgTrack</h2>
+
+  <div class="guide-step">
+    <div class="step-num">Step 1 — Admin</div>
+    <h3>Connect to Google Sheets</h3>
+    <ul>
+      <li>Go to <strong>⚙️ Setup</strong> tab.</li>
+      <li>Paste your <strong>Apps Script Web App URL</strong> in the field.</li>
+      <li>Fill in Event Name, Date, Organization, session times, fines.</li>
+      <li>Tap <strong>Save &amp; Sync Setup</strong>.</li>
+    </ul>
+    <div class="guide-tip">Don't have a URL yet? See the Apps Script setup file included in this download.</div>
+  </div>
+
+  <div class="guide-step">
+    <div class="step-num">Step 2 — Admin</div>
+    <h3>Add Members &amp; Create Events</h3>
+    <ul>
+      <li>Go to <strong>📅 Events</strong> → tap <strong>+ New Event</strong>.</li>
+      <li>Fill event name, date, select day mode and fine rates.</li>
+      <li>After creating the event, tap it to open it.</li>
+      <li>Inside the event, go to <strong>Members</strong> and add or import your roster.</li>
+    </ul>
+  </div>
+
+  <div class="guide-step">
+    <div class="step-num">Step 3 — Admin</div>
+    <h3>Print Member ID Cards</h3>
+    <ul>
+      <li>Go to <strong>🪪 Print IDs</strong>.</li>
+      <li>Each card shows the member's name, section, and their <strong>unique QR code</strong>.</li>
+      <li>Tap <strong>Print All ID Cards</strong> — cut and distribute to members.</li>
+      <li>Members present their ID card for scanning at the event.</li>
+    </ul>
+  </div>
+
+  <div class="guide-step">
+    <div class="step-num">Step 4 — Verifiers (Day of Event)</div>
+    <h3>How to Scan on Your Phone</h3>
+    <ul>
+      <li>Open the app URL on your phone's browser (Chrome recommended).</li>
+      <li>Log in with your verifier account.</li>
+      <li>Tap <strong>📷 Scan</strong> in the menu at the bottom.</li>
+      <li>Select <strong>Session</strong> (AM or PM) and <strong>Action</strong> (Log In or Log Out).</li>
+      <li>Tap <strong>▶ Start Camera</strong> — allow camera permission when asked.</li>
+      <li>Point the camera at the member's QR code on their ID card.</li>
+      <li>A green ✓ confirms the scan. Red = ID not found. Orange = duplicate scan.</li>
+    </ul>
+    <div class="guide-warn">⚠️ Camera only works on HTTPS links (e.g. github.io). Won't work if opened as a local file.</div>
+    <div class="guide-tip">💡 Tip: After allowing camera once, it stays allowed. 4 verifiers can scan simultaneously — all syncs to the same Sheet in real time.</div>
+  </div>
+
+  <div class="guide-step">
+    <div class="step-num">Step 5 — Admin</div>
+    <h3>View Attendance &amp; Fines</h3>
+    <ul>
+      <li>Go to <strong>📅 Events</strong> → tap the event → choose Attendance or Fines.</li>
+      <li>Or use the <strong>📋 Attendance</strong> and <strong>💰 Fines</strong> tabs directly.</li>
+      <li>Tap <strong>🔄 Refresh</strong> to pull the latest data from Google Sheets.</li>
+      <li>Tap <strong>Export Excel</strong> to download as .xlsx.</li>
+      <li>Tap <strong>🖨 Print</strong> to print the attendance sheet or fines list.</li>
+      <li>In Fines: tap <strong>Mark Paid</strong> next to a member to record payment.</li>
+    </ul>
+  </div>
+
+  <div class="guide-step">
+    <div class="step-num">Troubleshooting</div>
+    <h3>Camera not working?</h3>
+    <ul>
+      <li><strong>Must use HTTPS.</strong> Host on GitHub Pages or Google Drive preview link.</li>
+      <li>In Chrome on Android: tap the lock icon → Site settings → Camera → Allow.</li>
+      <li>In Safari on iPhone: Settings app → Safari → Camera → Allow.</li>
+      <li>If camera still fails, use <strong>Manual Entry</strong> — type the Student ID in the box below the scanner.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ===== TAB: EVENTS ===== -->
+<section class="panel" id="tab-events">
+  <div class="toolbar">
+    <h2 class="section-title" style="margin:0;">Events</h2>
+    <button class="btn btn-primary btn-sm admin-only" onclick="showNewEventModal()">+ New Event</button>
+  </div>
+  <div id="eventsList"></div>
+
+  <!-- Event Detail View (shown inside this panel) -->
+  <div id="eventDetail" style="display:none;">
+    <div style="margin-bottom:14px;">
+      <button class="btn btn-ghost btn-sm" onclick="closeEventDetail()">← Back to Events</button>
+    </div>
+    <div id="eventDetailHeader" class="card" style="border-left:4px solid var(--orange);"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px;">
+      <button class="btn btn-navy btn-sm" onclick="openEventTab('attendance')">📋 Attendance</button>
+      <button class="btn btn-navy btn-sm" onclick="openEventTab('dashboard')">📊 Dashboard</button>
+      <button class="btn btn-navy btn-sm" onclick="openEventTab('fines')">💰 Fines</button>
+    </div>
+    <p class="small-note" style="font-size:.75rem;color:var(--muted);">Tap a button above to view this event's data in the corresponding tab.</p>
+  </div>
+</section>
+
+<!-- ===== TAB: SCAN ===== -->
+<section class="panel" id="tab-scan">
+  <div class="verifier-bar card" style="margin-bottom:12px;background:#f1ece0;border:none;">
+    <div style="font-size:.72rem;color:var(--muted);font-family:'Space Mono',monospace;" id="scanEventLine">No event active — go to Events tab first.</div>
+  </div>
+
+  <!-- Session selector -->
+  <div class="scan-session-bar">
+    <div class="scan-option selected" id="optAM" onclick="setScanOption('session','AM')">
+      <div class="opt-label">Session</div>
+      <div class="opt-val">Morning AM</div>
+    </div>
+    <div class="scan-option" id="optPM" onclick="setScanOption('session','PM')">
+      <div class="opt-label">Session</div>
+      <div class="opt-val">Afternoon PM</div>
+    </div>
+  </div>
+  <div class="scan-session-bar">
+    <div class="scan-option selected" id="optIN" onclick="setScanOption('action','IN')">
+      <div class="opt-label">Action</div>
+      <div class="opt-val">Log In</div>
+    </div>
+    <div class="scan-option" id="optOUT" onclick="setScanOption('action','OUT')">
+      <div class="opt-label">Action</div>
+      <div class="opt-val">Log Out</div>
+    </div>
+  </div>
+
+  <div id="scanFeedback"></div>
+
+  <!-- Camera -->
+  <div id="scannerContainer">
+    <div id="html5qr-code-full-region"></div>
+    <div class="scanner-overlay"><div class="scanner-frame"></div></div>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:14px;">
+    <button class="btn btn-primary btn-full" id="startScanBtn" onclick="startCamera()">▶ Start Camera</button>
+    <button class="btn btn-ghost btn-full" id="stopScanBtn" style="display:none;" onclick="stopCamera()">■ Stop</button>
+  </div>
+
+  <!-- Manual fallback -->
+  <div class="card" style="margin-bottom:12px;">
+    <label>Manual Entry (if camera unavailable)</label>
+    <div style="display:flex;gap:8px;">
+      <input id="manualScanId" type="text" placeholder="Type Student ID" style="margin-bottom:0;" onkeydown="if(event.key==='Enter')recordManual()">
+      <button class="btn btn-navy btn-sm" onclick="recordManual()" style="flex-shrink:0;">Record</button>
+    </div>
+  </div>
+
+  <!-- Recent scans -->
+  <div class="card no-print">
+    <div style="font-family:'Oswald',sans-serif;font-size:.78rem;text-transform:uppercase;color:var(--navy);margin-bottom:8px;">Recent Scans</div>
+    <div id="recentScansBox" style="max-height:220px;overflow-y:auto;"></div>
+  </div>
+</section>
+
+<!-- ===== TAB: ATTENDANCE ===== -->
+<section class="panel" id="tab-attendance">
+  <div class="toolbar">
+    <h2 class="section-title" style="margin:0;">Attendance</h2>
+    <div class="btn-row">
+      <button class="btn btn-ghost btn-sm no-print" onclick="loadAttendanceFromSheet()">🔄</button>
+      <button class="btn btn-navy btn-sm no-print admin-only" onclick="exportAttendance()">Excel</button>
+      <button class="btn btn-green btn-sm no-print" onclick="printAttendance()">🖨 Print</button>
+    </div>
+  </div>
+  <div class="card" style="background:#f1ece0;border:none;padding:10px 14px;margin-bottom:10px;">
+    <div style="font-size:.75rem;font-family:'Space Mono',monospace;color:var(--navy);" id="attEventLine">—</div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Name</th><th>Section</th>
+          <th id="thAmIn">AM In</th><th id="thAmOut">AM Out</th>
+          <th id="thPmIn">PM In</th><th id="thPmOut">PM Out</th>
+          <th>Status</th><th>Late?</th><th>No Out?</th><th>Fine</th>
+        </tr>
+      </thead>
+      <tbody id="attendanceTable"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===== TAB: DASHBOARD ===== -->
+<section class="panel" id="tab-dashboard">
+  <div class="toolbar">
+    <h2 class="section-title" style="margin:0;">Dashboard</h2>
+    <button class="btn btn-ghost btn-sm no-print" onclick="loadAttendanceFromSheet()">🔄 Refresh</button>
+  </div>
+  <div class="card" style="background:#f1ece0;border:none;padding:10px 14px;margin-bottom:10px;">
+    <div style="font-size:.75rem;font-family:'Space Mono',monospace;color:var(--navy);" id="dashEventLine">—</div>
+  </div>
+  <div class="stat-row" id="dashStats">
+    <div class="stat"><div class="num" id="statTotal">0</div><div class="lbl">Members</div></div>
+    <div class="stat s-green"><div class="num" id="statPresent">0</div><div class="lbl">Present</div></div>
+    <div class="stat s-red"><div class="num" id="statAbsent">0</div><div class="lbl">Absent</div></div>
+    <div class="stat s-orange"><div class="num" id="statFines">₱0</div><div class="lbl">Total Fines</div></div>
+  </div>
+  <div class="card" style="margin-bottom:14px;">
+    <div style="font-size:.72rem;color:var(--muted);margin-bottom:6px;">Attendance Rate</div>
+    <div class="att-bar-wrap"><div class="att-bar-fill" id="attBarFill" style="width:0%"></div></div>
+    <div style="font-size:.75rem;color:var(--muted);" id="attRateLbl">—</div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Late?</th><th>Fine</th></tr></thead>
+      <tbody id="dashTable"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===== TAB: FINES ===== -->
+<section class="panel" id="tab-fines">
+  <div class="toolbar">
+    <h2 class="section-title" style="margin:0;">Fines</h2>
+    <div class="btn-row">
+      <button class="btn btn-ghost btn-sm no-print" onclick="renderFines()">🔄</button>
+      <button class="btn btn-navy btn-sm no-print admin-only" onclick="exportFines()">Excel</button>
+      <button class="btn btn-green btn-sm no-print" onclick="printFines()">🖨 Print</button>
+    </div>
+  </div>
+  <div class="stat-row" style="grid-template-columns:1fr 1fr 1fr;">
+    <div class="stat s-red"><div class="num" id="fStatTotal">₱0</div><div class="lbl">Total</div></div>
+    <div class="stat s-green"><div class="num" id="fStatPaid">₱0</div><div class="lbl">Paid</div></div>
+    <div class="stat s-orange"><div class="num" id="fStatUnpaid">₱0</div><div class="lbl">Unpaid</div></div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Name</th><th>Reason</th><th>Amount</th><th>Status</th><th class="admin-only">Action</th></tr></thead>
+      <tbody id="finesTable"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===== TAB: PRINT IDs ===== -->
+<section class="panel" id="tab-ids">
+  <div class="toolbar">
+    <h2 class="section-title" style="margin:0;">Print ID Cards</h2>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-sm" onclick="generateAllIDQRs()">Generate</button>
+      <button class="btn btn-green btn-sm" onclick="printIDCards()">🖨 Print All</button>
+    </div>
+  </div>
+  <p style="font-size:.8rem;color:var(--muted);margin-bottom:14px;">Each card contains the member's unique QR code. Verifiers scan this QR during the event to record attendance.</p>
+  <div id="idCardGrid" style="display:flex;flex-wrap:wrap;gap:12px;"></div>
+</section>
+
+<!-- ===== TAB: SETUP ===== -->
+<section class="panel admin-only" id="tab-setup">
+  <h2 class="section-title">Setup</h2>
+
+  <div class="card">
+    <h2 class="section-title" style="font-size:.85rem;">Google Sheets Connection</h2>
+    <label>Apps Script Web App URL</label>
+    <input id="gasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+    <p style="font-size:.75rem;color:var(--muted);margin-top:-8px;margin-bottom:12px;">Deploy your Apps Script (see included .js file), then paste the URL here.</p>
+    <button class="btn btn-navy btn-sm" onclick="testConnection()">Test Connection</button>
+    <span id="connStatus" style="font-size:.75rem;margin-left:8px;"></span>
+  </div>
+
+  <div class="card">
+    <h2 class="section-title" style="font-size:.85rem;">Organization</h2>
+    <label>Organization Name</label>
+    <input id="orgName" type="text" placeholder="e.g. BSIT Student Council">
+    <button class="btn btn-primary btn-sm" onclick="saveGlobalSetup()">Save</button>
+    <span id="setupSaved" style="font-size:.75rem;margin-left:8px;color:var(--green);"></span>
+  </div>
+</section>
+
+<!-- ===== TAB: ADMIN ===== -->
+<section class="panel admin-only" id="tab-admin">
+  <h2 class="section-title">User Accounts</h2>
+  <div class="card">
+    <div class="grid2">
+      <div><label>Username</label><input id="accUsername" type="text" placeholder="e.g. verifier5"></div>
+      <div><label>Password</label><input id="accPassword" type="text" placeholder="e.g. pass123"></div>
+    </div>
+    <div class="grid2">
+      <div><label>Full Name</label><input id="accFullName" type="text" placeholder="e.g. Maria Santos"></div>
+      <div>
+        <label>Role</label>
+        <select id="accRole">
+          <option value="verifier">Verifier</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-sm" onclick="addAccount()">Add Account</button>
+      <button class="btn btn-navy btn-sm" onclick="syncAccountsToSheet()">Sync to Sheet</button>
+      <button class="btn btn-ghost btn-sm" onclick="loadAccountsFromSheet()">Load from Sheet</button>
+    </div>
+    <div class="table-wrap" style="margin-top:12px;">
+      <table><thead><tr><th>Username</th><th>Name</th><th>Role</th><th></th></tr></thead><tbody id="accountsTable"></tbody></table>
+    </div>
+  </div>
+  <div class="card" style="border-color:var(--red);">
+    <h2 class="section-title" style="font-size:.85rem;border-color:var(--red);">Danger Zone</h2>
+    <div class="btn-row">
+      <button class="btn btn-danger btn-sm" onclick="clearAllLogs()">Clear All Logs</button>
+      <button class="btn btn-danger btn-sm" onclick="resetEverything()">Reset Everything</button>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- Bottom nav (mobile) -->
+<nav class="bottom-nav" id="bottomNav">
+  <button class="active" data-tab="guide"><span class="nav-icon">📖</span>Guide</button>
+  <button data-tab="events"><span class="nav-icon">📅</span>Events</button>
+  <button data-tab="scan"><span class="nav-icon">📷</span>Scan</button>
+  <button data-tab="attendance"><span class="nav-icon">📋</span>Attend.</button>
+  <button data-tab="dashboard"><span class="nav-icon">📊</span>Dash</button>
+  <button data-tab="fines"><span class="nav-icon">💰</span>Fines</button>
+  <button data-tab="ids" class="admin-only"><span class="nav-icon">🪪</span>IDs</button>
+  <button data-tab="setup" class="admin-only"><span class="nav-icon">⚙️</span>Setup</button>
+  <button data-tab="admin" class="admin-only"><span class="nav-icon">👤</span>Admin</button>
+</nav>
+
+</div><!-- /mainApp -->
+
+<!-- Modals -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal-box">
+    <h3 id="modalTitle">Confirm</h3>
+    <p id="modalBody"></p>
+    <div class="btn-row">
+      <button class="btn btn-danger btn-sm" id="modalConfirmBtn">Confirm</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="newEventModal">
+  <div class="modal-box">
+    <h3>New Event</h3>
+    <label>Event Name</label>
+    <input id="newEvName" type="text" placeholder="e.g. General Assembly Week 1">
+    <label>Date</label>
+    <input id="newEvDate" type="date">
+    <label>Day Mode</label>
+    <select id="newEvMode">
+      <option value="FULL">Full Day (AM + PM)</option>
+      <option value="AM_ONLY">Morning Only</option>
+      <option value="PM_ONLY">Afternoon Only</option>
+    </select>
+    <div class="grid2">
+      <div><label>AM Start</label><input id="newEvAmStart" type="time" value="08:00"></div>
+      <div><label>AM End</label><input id="newEvAmEnd" type="time" value="12:00"></div>
+    </div>
+    <div class="grid2" id="newEvPmRow">
+      <div><label>PM Start</label><input id="newEvPmStart" type="time" value="13:00"></div>
+      <div><label>PM End</label><input id="newEvPmEnd" type="time" value="17:00"></div>
+    </div>
+    <div class="grid2">
+      <div><label>Grace Period (min)</label><input id="newEvGrace" type="number" value="15"></div>
+      <div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+      <div><label>Absent Fine ₱</label><input id="newEvFineAbsent" type="number" value="50"></div>
+      <div><label>Late Fine ₱</label><input id="newEvFineLate" type="number" value="20"></div>
+      <div><label>No Log Out ₱</label><input id="newEvFineNoOut" type="number" value="20"></div>
+    </div>
+    <div class="btn-row" style="margin-top:4px;">
+      <button class="btn btn-primary btn-sm" onclick="createEvent()">Create Event</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeNewEventModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastContainer"></div>
+
+<script>
+/* ================================================================
+   ORGTRACK v3 — COMPLETE LOGIC
+================================================================ */
+
+/* ---------- STATE ---------- */
+let GAS_URL = '';
+let currentUser = null;
+let members = [];
+let logs = {};
+let accounts = [];
+let finesPaid = {};
+let offlineQueue = [];
+let events = [];       // [{id, name, date, mode, amStart, amEnd, pmStart, pmEnd, grace, fineAbsent, fineLate, fineNoOut}]
+let activeEventId = null;
+let scannerInstance = null;
+let autoRefreshTimer = null;
+
+/* Scan state */
+let scanSession = 'AM';
+let scanAction  = 'IN';
+
+/* ---------- LOCAL STORAGE ---------- */
+function saveLocal(){
+  try{
+    localStorage.setItem('ot_members',   JSON.stringify(members));
+    localStorage.setItem('ot_logs',      JSON.stringify(logs));
+    localStorage.setItem('ot_accounts',  JSON.stringify(accounts));
+    localStorage.setItem('ot_finespaid', JSON.stringify(finesPaid));
+    localStorage.setItem('ot_queue',     JSON.stringify(offlineQueue));
+    localStorage.setItem('ot_events',    JSON.stringify(events));
+    localStorage.setItem('ot_activeev',  activeEventId||'');
+    localStorage.setItem('ot_gasurl',    GAS_URL);
+    localStorage.setItem('ot_orgname',   (document.getElementById('orgName')||{}).value||'');
+  }catch(e){}
+}
+function loadLocal(){
+  members      = JSON.parse(localStorage.getItem('ot_members')   ||'[]');
+  logs         = JSON.parse(localStorage.getItem('ot_logs')      ||'{}');
+  accounts     = JSON.parse(localStorage.getItem('ot_accounts')  ||'[]');
+  finesPaid    = JSON.parse(localStorage.getItem('ot_finespaid') ||'{}');
+  offlineQueue = JSON.parse(localStorage.getItem('ot_queue')     ||'[]');
+  events       = JSON.parse(localStorage.getItem('ot_events')    ||'[]');
+  activeEventId= localStorage.getItem('ot_activeev')||null;
+  GAS_URL      = localStorage.getItem('ot_gasurl')  ||'';
+  const orgEl = document.getElementById('orgName');
+  if(orgEl) orgEl.value = localStorage.getItem('ot_orgname')||'';
+  if(GAS_URL){ const el=document.getElementById('gasUrl'); if(el) el.value=GAS_URL; }
+  initDefaultAccounts();
+}
+function initDefaultAccounts(){
+  if(accounts.length===0){
+    accounts=[
+      {username:'admin',     password:'admin123',role:'admin',    fullName:'Administrator'},
+      {username:'verifier1', password:'scan123', role:'verifier', fullName:'Verifier One'},
+      {username:'verifier2', password:'scan456', role:'verifier', fullName:'Verifier Two'},
+      {username:'verifier3', password:'scan789', role:'verifier', fullName:'Verifier Three'},
+      {username:'verifier4', password:'scan000', role:'verifier', fullName:'Verifier Four'},
+    ];
+  }
+}
+
+/* ---------- LOGIN ---------- */
+function doLogin(){
+  const u = document.getElementById('loginUsername').value.trim();
+  const p = document.getElementById('loginPassword').value;
+  loadLocal();
+  const acc = accounts.find(a=>a.username===u && a.password===p);
+  if(!acc){ document.getElementById('loginError').style.display='block'; return; }
+  currentUser = acc;
+  document.getElementById('loginError').style.display='none';
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('mainApp').style.display='block';
+  document.getElementById('headerUsername').textContent = acc.fullName||acc.username;
+  document.getElementById('headerRoleBadge').textContent = acc.role;
+  applyRoleUI();
+  initApp();
+  showToast('Welcome, '+(acc.fullName||acc.username)+'!','success');
+}
+document.getElementById('loginPassword').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+document.getElementById('loginUsername').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('loginPassword').focus(); });
+
+function doLogout(){
+  stopCamera();
+  if(autoRefreshTimer) clearInterval(autoRefreshTimer);
+  currentUser=null;
+  document.getElementById('mainApp').style.display='none';
+  document.getElementById('loginScreen').style.display='flex';
+  document.getElementById('loginUsername').value='';
+  document.getElementById('loginPassword').value='';
+}
+
+function applyRoleUI(){
+  const isAdmin = currentUser && currentUser.role==='admin';
+  document.querySelectorAll('.admin-only').forEach(el=>{
+    if(el.tagName==='BUTTON'||el.tagName==='SECTION'||el.tagName==='TH'||el.tagName==='TD'){
+      el.style.display = isAdmin ? '' : 'none';
+    } else {
+      el.style.display = isAdmin ? '' : 'none';
+    }
+  });
+  if(!isAdmin) showTab('scan');
+}
+
+/* ---------- TABS ---------- */
+document.querySelectorAll('[data-tab]').forEach(btn=>{
+  btn.addEventListener('click',()=>showTab(btn.dataset.tab));
+});
+function showTab(tab){
+  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  const panel = document.getElementById('tab-'+tab);
+  if(panel) panel.classList.add('active');
+  if(tab==='attendance') renderAttendance();
+  if(tab==='dashboard')  renderDashboard();
+  if(tab==='fines')      renderFines();
+  if(tab==='ids')        generateAllIDQRs();
+  if(tab==='admin')      renderAccounts();
+  if(tab==='events')     renderEvents();
+  if(tab==='scan')       updateScanBar();
+}
+
+/* ---------- INIT ---------- */
+function initApp(){
+  loadLocal();
+  renderEvents();
+  renderMembers();
+  renderAccounts();
+  renderAttendance();
+  renderDashboard();
+  renderFines();
+  updateScanBar();
+  updateOfflineUI();
+  startOnlineMonitor();
+  if(autoRefreshTimer) clearInterval(autoRefreshTimer);
+  autoRefreshTimer = setInterval(()=>{
+    if(navigator.onLine && GAS_URL) loadAttendanceFromSheet(true);
+  }, 20000);
+}
+
+/* ---------- ONLINE MONITOR ---------- */
+function startOnlineMonitor(){
+  function check(){
+    const on = navigator.onLine;
+    const dot = document.getElementById('syncIndicator');
+    dot.className = 'sync-dot'+(on?'':' offline');
+    if(on && offlineQueue.length>0) flushOfflineQueue();
+    document.getElementById('offlineBanner').classList.toggle('show', !on);
+  }
+  window.addEventListener('online', check);
+  window.addEventListener('offline', check);
+  check();
+}
+
+/* ---------- EVENTS ---------- */
+function getActiveEvent(){ return events.find(e=>e.id===activeEventId)||null; }
+
+function renderEvents(){
+  const list = document.getElementById('eventsList');
+  const detail = document.getElementById('eventDetail');
+  if(!list) return;
+  detail.style.display='none';
+  list.style.display='block';
+  list.innerHTML='';
+  if(events.length===0){
+    list.innerHTML='<div class="empty-state">No events yet. Tap <b>+ New Event</b> to create one.</div>';
+    return;
+  }
+  events.slice().reverse().forEach(ev=>{
+    const isActive = ev.id===activeEventId;
+    const div = document.createElement('div');
+    div.className='event-card';
+    div.innerHTML=`
+      <div class="ev-icon">📅</div>
+      <div>
+        <div class="ev-name">${ev.name}</div>
+        <div class="ev-meta">${ev.date||'—'} &nbsp;·&nbsp; ${ev.mode==='AM_ONLY'?'AM Only':ev.mode==='PM_ONLY'?'PM Only':'Full Day'}</div>
+      </div>
+      <div class="ev-status">
+        <span class="pill ${isActive?'pill-open':'pill-none'}">${isActive?'Active':'—'}</span>
+      </div>`;
+    div.onclick=()=>openEventDetail(ev.id);
+    list.appendChild(div);
+  });
+}
+
+function openEventDetail(evId){
+  const ev = events.find(e=>e.id===evId);
+  if(!ev) return;
+  activeEventId = evId;
+  saveLocal();
+  updateScanBar();
+  renderAttendance();
+  renderDashboard();
+  renderFines();
+
+  document.getElementById('eventsList').style.display='none';
+  document.getElementById('eventDetail').style.display='block';
+  document.getElementById('eventDetailHeader').innerHTML=`
+    <div class="ev-name" style="font-family:'Oswald',sans-serif;font-size:1.1rem;text-transform:uppercase;color:var(--navy);">${ev.name}</div>
+    <div style="font-size:.78rem;color:var(--muted);margin-top:4px;">${ev.date} &nbsp;·&nbsp; ${ev.mode==='AM_ONLY'?'Morning Only':ev.mode==='PM_ONLY'?'Afternoon Only':'Full Day'} &nbsp;·&nbsp; Absent ₱${ev.fineAbsent} / Late ₱${ev.fineLate} / No-Out ₱${ev.fineNoOut}</div>
+    <div style="margin-top:10px;">
+      <span class="pill pill-open">Active Event</span>
+      ${currentUser&&currentUser.role==='admin'?`<button class="btn btn-danger btn-xs no-print" onclick="deleteEvent('${ev.id}')" style="margin-left:8px;">Delete Event</button>`:''}
+    </div>`;
+}
+
+function closeEventDetail(){
+  document.getElementById('eventDetail').style.display='none';
+  document.getElementById('eventsList').style.display='block';
+}
+
+function openEventTab(tab){
+  showTab(tab);
+}
+
+function showNewEventModal(){
+  document.getElementById('newEvDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('newEventModal').classList.add('open');
+}
+function closeNewEventModal(){ document.getElementById('newEventModal').classList.remove('open'); }
+
+function createEvent(){
+  const name = document.getElementById('newEvName').value.trim();
+  const date = document.getElementById('newEvDate').value;
+  if(!name){ showToast('Event name required.','error'); return; }
+  const ev = {
+    id: 'ev_'+Date.now(),
+    name, date,
+    mode:    document.getElementById('newEvMode').value,
+    amStart: document.getElementById('newEvAmStart').value,
+    amEnd:   document.getElementById('newEvAmEnd').value,
+    pmStart: document.getElementById('newEvPmStart').value,
+    pmEnd:   document.getElementById('newEvPmEnd').value,
+    grace:   parseInt(document.getElementById('newEvGrace').value)||0,
+    fineAbsent: parseFloat(document.getElementById('newEvFineAbsent').value)||0,
+    fineLate:   parseFloat(document.getElementById('newEvFineLate').value)||0,
+    fineNoOut:  parseFloat(document.getElementById('newEvFineNoOut').value)||0,
+  };
+  events.push(ev);
+  activeEventId = ev.id;
+  saveLocal();
+  closeNewEventModal();
+  renderEvents();
+  updateScanBar();
+  showToast('Event "'+name+'" created!','success');
+  if(GAS_URL) gasRequest('saveEvent',{event:ev}).catch(()=>{});
+}
+
+function deleteEvent(id){
+  openModal('Delete Event','Delete this event and all its attendance data?',()=>{
+    events = events.filter(e=>e.id!==id);
+    delete logs[id];
+    if(activeEventId===id){ activeEventId = events.length>0 ? events[events.length-1].id : null; }
+    saveLocal(); renderEvents(); updateScanBar();
+    showToast('Event deleted.','');
+  });
+}
+
+function updateScanBar(){
+  const ev = getActiveEvent();
+  const line = document.getElementById('scanEventLine');
+  if(line) line.textContent = ev ? `EVENT: ${ev.name}  ·  ${ev.date||'—'}  ·  ${currentUser?currentUser.fullName:'—'}` : 'No event active — go to Events tab first.';
+  const attLine = document.getElementById('attEventLine');
+  if(attLine) attLine.textContent = ev ? `EVENT: ${ev.name}  ·  DATE: ${ev.date||'—'}` : 'No active event.';
+  const dashLine = document.getElementById('dashEventLine');
+  if(dashLine) dashLine.textContent = ev ? `EVENT: ${ev.name}  ·  DATE: ${ev.date||'—'}` : 'No active event.';
+  // Apply day mode to scan options
+  if(ev){
+    const showAm = ev.mode!=='PM_ONLY';
+    const showPm = ev.mode!=='AM_ONLY';
+    document.getElementById('optAM').style.display = showAm?'':'none';
+    document.getElementById('optPM').style.display = showPm?'':'none';
+    if(!showAm){ setScanOption('session','PM'); }
+    if(!showPm){ setScanOption('session','AM'); }
+    ['thAmIn','thAmOut'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display=showAm?'':'none'; });
+    ['thPmIn','thPmOut'].forEach(id=>{ const el=document.getElementById(id); if(el) el.style.display=showPm?'':'none'; });
+  }
+}
+
+/* ---------- SCAN OPTION BUTTONS ---------- */
+function setScanOption(type, val){
+  if(type==='session'){
+    scanSession = val;
+    document.getElementById('optAM').classList.toggle('selected', val==='AM');
+    document.getElementById('optPM').classList.toggle('selected', val==='PM');
+  } else {
+    scanAction = val;
+    document.getElementById('optIN').classList.toggle('selected',  val==='IN');
+    document.getElementById('optOUT').classList.toggle('selected', val==='OUT');
+  }
+}
+
+/* ---------- CAMERA SCANNER ---------- */
+function startCamera(){
+  if(scannerInstance) return;
+  scannerInstance = new Html5Qrcode('html5qr-code-full-region');
+  const config = {fps:12, qrbox:{width:200,height:200}};
+  scannerInstance.start({facingMode:'environment'}, config, onQRSuccess, ()=>{})
+    .then(()=>{
+      document.getElementById('startScanBtn').style.display='none';
+      document.getElementById('stopScanBtn').style.display='';
+    })
+    .catch(err=>{
+      showToast('Camera error. Use Manual Entry below.','error');
+      scannerInstance=null;
+    });
+}
+function stopCamera(){
+  if(!scannerInstance) return;
+  scannerInstance.stop().then(()=>{ scannerInstance.clear(); scannerInstance=null; }).catch(()=>{ scannerInstance=null; });
+  document.getElementById('startScanBtn').style.display='';
+  document.getElementById('stopScanBtn').style.display='none';
+}
+
+let _lastQR=''; let _lastQRTs=0;
+function onQRSuccess(text){
+  const now=Date.now();
+  if(text===_lastQR && now-_lastQRTs<2500) return;
+  _lastQR=text; _lastQRTs=now;
+  recordScan(text.trim());
+}
+function recordManual(){
+  const id=document.getElementById('manualScanId').value.trim();
+  if(!id) return;
+  recordScan(id);
+  document.getElementById('manualScanId').value='';
+  document.getElementById('manualScanId').focus();
+}
+
+function recordScan(studentId){
+  const ev = getActiveEvent();
+  if(!ev){ showScanFeedback('❌ No active event. Go to Events tab first.','err'); return; }
+  const member = members.find(m=>m.id===studentId);
+  if(!member){ showScanFeedback('❌ ID not found: '+studentId,'err'); addAudit(studentId,'—','ERR'); return; }
+
+  const evLogs = logs[activeEventId] || (logs[activeEventId]={});
+  if(!evLogs[studentId]) evLogs[studentId]={amIn:null,amOut:null,pmIn:null,pmOut:null,amInBy:null,amOutBy:null,pmInBy:null,pmOutBy:null};
+  const key    = scanSession.toLowerCase()+(scanAction==='IN'?'In':'Out');
+  const byKey  = key+'By';
+  const ts     = new Date().toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',hour12:false});
+  const verifier = currentUser ? (currentUser.fullName||currentUser.username) : 'Unknown';
+
+  // Duplicate check
+  if(evLogs[studentId][key]){
+    showScanFeedback(`⚠ DUPLICATE — ${member.name} already ${scanAction==='IN'?'logged in':'logged out'} for ${scanSession} at ${evLogs[studentId][key]}`,'warn');
+    addAudit(studentId, member.name, 'DUP');
+    return;
+  }
+
+  evLogs[studentId][key]   = ts;
+  evLogs[studentId][byKey] = verifier;
+  logs[activeEventId] = evLogs;
+  saveLocal();
+
+  showScanFeedback(`✓ ${member.name}  —  ${scanSession} ${scanAction==='IN'?'Log In':'Log Out'} at ${ts}`,'ok');
+  addAudit(studentId, member.name, scanAction);
+  addRecentScan(studentId, member.name, scanSession, scanAction, ts);
+  renderAttendance(); renderDashboard(); renderFines();
+
+  // Sync
+  const record={studentId,name:member.name,session:scanSession,action:scanAction,timeStr:ts,verifier,eventId:activeEventId,eventName:ev.name,eventDate:ev.date};
+  if(navigator.onLine && GAS_URL){
+    gasRequest('recordScan',record).catch(()=>{ offlineQueue.push(record); saveLocal(); updateOfflineUI(); });
+  } else {
+    offlineQueue.push(record); saveLocal(); updateOfflineUI();
+  }
+}
+
+function showScanFeedback(msg, type){
+  const el=document.getElementById('scanFeedback');
+  el.textContent=msg; el.className=type; el.style.display='block';
+  clearTimeout(el._t);
+  el._t=setTimeout(()=>el.style.display='none', 4500);
+}
+
+function addRecentScan(id,name,ses,act,ts){
+  const box=document.getElementById('recentScansBox');
+  const div=document.createElement('div');
+  div.className='recent-scan-item';
+  const color=act==='IN'?'var(--green)':'var(--navy)';
+  div.innerHTML=`<span class="rs-time">${ts}</span><div><div class="rs-name">${name}</div><div class="rs-action" style="color:${color}">${ses} ${act==='IN'?'Log In':'Log Out'}</div></div>`;
+  box.insertBefore(div,box.firstChild);
+  while(box.children.length>15) box.removeChild(box.lastChild);
+}
+
+/* ---------- OFFLINE QUEUE ---------- */
+function updateOfflineUI(){
+  const n=offlineQueue.length;
+  document.getElementById('queueCount').textContent=n;
+  document.getElementById('offlineBanner').classList.toggle('show', n>0 && !navigator.onLine);
+}
+async function flushOfflineQueue(){
+  if(!GAS_URL || offlineQueue.length===0) return;
+  const dot=document.getElementById('syncIndicator');
+  dot.className='sync-dot syncing';
+  const toSend=[...offlineQueue];
+  try{
+    await gasRequest('batchRecordScans',{scans:toSend});
+    offlineQueue=[];
+    saveLocal(); updateOfflineUI();
+    dot.className='sync-dot';
+    showToast('Synced '+toSend.length+' queued scan(s).','success');
+  }catch(e){ dot.className='sync-dot offline'; }
+}
+
+/* ---------- AUDIT ---------- */
+let auditLog=[];
+function addAudit(sid,name,type){
+  const ts=new Date().toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+  auditLog.unshift({ts,sid,name,type});
+  if(auditLog.length>200) auditLog.pop();
+}
+
+/* ---------- COMPUTE RECORD ---------- */
+function toMin(t){ if(!t) return null; const[h,m]=t.split(':').map(Number); return h*60+m; }
+function computeRecord(member){
+  const ev = getActiveEvent();
+  if(!ev) return {l:{},status:'Absent',late:false,noCheckout:false,fine:0};
+  const evLogs = logs[activeEventId]||{};
+  const l = evLogs[member.id]||{amIn:null,amOut:null,pmIn:null,pmOut:null};
+  const useAm=ev.mode!=='PM_ONLY', usePm=ev.mode!=='AM_ONLY';
+  const present=(useAm&&!!l.amIn)||(usePm&&!!l.pmIn);
+  const status=present?'Present':'Absent';
+  let late=false;
+  if(useAm&&l.amIn&&toMin(l.amIn)>toMin(ev.amStart)+(ev.grace||0)) late=true;
+  if(usePm&&l.pmIn&&toMin(l.pmIn)>toMin(ev.pmStart)+(ev.grace||0)) late=true;
+  const noCheckout=(useAm&&l.amIn&&!l.amOut)||(usePm&&l.pmIn&&!l.pmOut);
+  let fine=0;
+  if(status==='Absent') fine+=ev.fineAbsent||0;
+  if(late) fine+=ev.fineLate||0;
+  if(noCheckout) fine+=ev.fineNoOut||0;
+  return {l,status,late,noCheckout,fine};
+}
+
+/* ---------- RENDER ATTENDANCE ---------- */
+function renderAttendance(){
+  const tbody=document.getElementById('attendanceTable');
+  if(!tbody) return;
+  tbody.innerHTML='';
+  const ev=getActiveEvent();
+  if(!ev||members.length===0){ tbody.innerHTML=`<tr><td colspan="11" class="empty-state">${ev?'No members.':'No active event.'}</td></tr>`; return; }
+  const showAm=ev.mode!=='PM_ONLY', showPm=ev.mode!=='AM_ONLY';
+  members.forEach(m=>{
+    const{l,status,late,noCheckout,fine}=computeRecord(m);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><span class="badge-id">${m.id}</span></td><td>${m.name}</td><td>${m.section||''}</td>
+      <td style="${showAm?'':'display:none'}">${l.amIn||'—'}</td>
+      <td style="${showAm?'':'display:none'}">${l.amOut||'—'}</td>
+      <td style="${showPm?'':'display:none'}">${l.pmIn||'—'}</td>
+      <td style="${showPm?'':'display:none'}">${l.pmOut||'—'}</td>
+      <td><span class="pill ${status==='Present'?'pill-present':'pill-absent'}">${status}</span></td>
+      <td><span class="pill ${late?'pill-late':'pill-none'}">${late?'Yes':'No'}</span></td>
+      <td><span class="pill ${noCheckout?'pill-late':'pill-none'}">${noCheckout?'Yes':'No'}</span></td>
+      <td class="fine ${fine===0?'zero':''}">₱${fine}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+/* ---------- RENDER DASHBOARD ---------- */
+function renderDashboard(){
+  const tbody=document.getElementById('dashTable');
+  if(!tbody) return;
+  tbody.innerHTML='';
+  let present=0,absent=0,totalFine=0;
+  const ev=getActiveEvent();
+  members.forEach(m=>{
+    const{status,late,noCheckout,fine}=computeRecord(m);
+    if(status==='Present') present++; else absent++;
+    totalFine+=fine;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><span class="badge-id">${m.id}</span></td><td>${m.name}</td>
+      <td><span class="pill ${status==='Present'?'pill-present':'pill-absent'}">${status}</span></td>
+      <td><span class="pill ${late?'pill-late':'pill-none'}">${late?'Yes':'No'}</span></td>
+      <td class="fine ${fine===0?'zero':''}">₱${fine}</td>`;
+    tbody.appendChild(tr);
+  });
+  if(tbody.children.length===0) tbody.innerHTML=`<tr><td colspan="5" class="empty-state">${ev?'No members.':'No active event.'}</td></tr>`;
+  document.getElementById('statTotal').textContent=members.length;
+  document.getElementById('statPresent').textContent=present;
+  document.getElementById('statAbsent').textContent=absent;
+  document.getElementById('statFines').textContent='₱'+totalFine;
+  const pct=members.length>0?Math.round(present/members.length*100):0;
+  document.getElementById('attBarFill').style.width=pct+'%';
+  document.getElementById('attRateLbl').textContent=present+'/'+members.length+' present ('+pct+'%)';
+}
+
+/* ---------- RENDER FINES ---------- */
+function renderFines(){
+  const tbody=document.getElementById('finesTable');
+  if(!tbody) return;
+  tbody.innerHTML='';
+  let total=0,paid=0,unpaid=0;
+  const isAdmin=currentUser&&currentUser.role==='admin';
+  const ev=getActiveEvent();
+  members.forEach(m=>{
+    const{status,late,noCheckout,fine}=computeRecord(m);
+    if(fine===0) return;
+    total+=fine;
+    const isPaid=!!finesPaid[activeEventId+'_'+m.id];
+    if(isPaid) paid+=fine; else unpaid+=fine;
+    const reasons=[];
+    if(status==='Absent') reasons.push('Absent');
+    if(late) reasons.push('Late');
+    if(noCheckout) reasons.push('No Log Out');
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><span class="badge-id">${m.id}</span></td><td>${m.name}</td>
+      <td style="font-size:.72rem;">${reasons.join(', ')}</td>
+      <td class="fine">₱${fine}</td>
+      <td><span class="pill ${isPaid?'pill-paid':'pill-unpaid'}">${isPaid?'Paid':'Unpaid'}</span></td>
+      <td class="admin-only">${isAdmin?`<button class="btn btn-xs ${isPaid?'btn-ghost':'btn-green'}" onclick="toggleFinePaid('${m.id}')">${isPaid?'Mark Unpaid':'Mark Paid'}</button>`:''}</td>`;
+    tbody.appendChild(tr);
+  });
+  if(tbody.children.length===0) tbody.innerHTML=`<tr><td colspan="6" class="empty-state">${ev?'No fines — everyone accounted for!':'No active event.'}</td></tr>`;
+  document.getElementById('fStatTotal').textContent='₱'+total;
+  document.getElementById('fStatPaid').textContent='₱'+paid;
+  document.getElementById('fStatUnpaid').textContent='₱'+unpaid;
+}
+
+function toggleFinePaid(memberId){
+  const key=activeEventId+'_'+memberId;
+  finesPaid[key]=!finesPaid[key];
+  saveLocal(); renderFines();
+  if(GAS_URL) gasRequest('updateFinePaid',{key,paid:finesPaid[key]}).catch(()=>{});
+}
+
+/* ---------- MEMBERS ---------- */
+function registerMember(){
+  const id=document.getElementById('regId').value.trim();
+  const name=document.getElementById('regName').value.trim();
+  const section=document.getElementById('regSection').value.trim();
+  const contact=document.getElementById('regContact').value.trim();
+  if(!id||!name){ showToast('ID and Name required.','error'); return; }
+  if(members.find(m=>m.id===id)){ showToast('ID already exists.','error'); return; }
+  members.push({id,name,section,contact});
+  saveLocal(); renderMembers(); renderAttendance(); renderDashboard();
+  showToast(name+' added.','success');
+}
+function removeMember(id){
+  openModal('Remove Member','Remove this member and their logs?',()=>{
+    members=members.filter(m=>m.id!==id);
+    Object.keys(logs).forEach(evId=>{ if(logs[evId][id]) delete logs[evId][id]; });
+    saveLocal(); renderMembers(); renderAttendance(); renderDashboard();
+  });
+}
+function renderMembers(){
+  const tbody=document.getElementById('memberTable');
+  if(!tbody) return;
+  tbody.innerHTML='';
+  const isAdmin=currentUser&&currentUser.role==='admin';
+  if(members.length===0){ tbody.innerHTML=`<tr><td colspan="5" class="empty-state">No members yet.</td></tr>`; return; }
+  members.forEach(m=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><span class="badge-id">${m.id}</span></td><td>${m.name}</td><td>${m.section||''}</td><td>${m.contact||''}</td>
+      <td>${isAdmin?`<button class="btn btn-danger btn-xs" onclick="removeMember('${m.id}')">Del</button>`:''}</td>`;
+    tbody.appendChild(tr);
+  });
+  const cnt=document.getElementById('memberCount');
+  if(cnt) cnt.textContent=members.length+' member(s)';
+}
+function importMembers(evt){
+  const file=evt.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=(e)=>{
+    let rows;
+    if(file.name.endsWith('.csv')){
+      rows=e.target.result.split(/\r?\n/).filter(r=>r.trim()).map(r=>r.split(','));
+    } else {
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1});
+    }
+    let added=0;
+    rows.forEach((row,i)=>{
+      if(i===0&&String(row[0]).toLowerCase().includes('id')) return;
+      const id=String(row[0]||'').trim(), name=String(row[1]||'').trim();
+      if(id&&name&&!members.find(m=>m.id===id)){ members.push({id,name,section:String(row[2]||'').trim(),contact:String(row[3]||'').trim()}); added++; }
+    });
+    saveLocal(); renderMembers(); renderAttendance(); renderDashboard();
+    showToast('Imported '+added+' member(s).','success');
+    evt.target.value='';
+  };
+  if(file.name.endsWith('.csv')) reader.readAsText(file);
+  else reader.readAsArrayBuffer(file);
+}
+
+/* ---------- ACCOUNTS ---------- */
+function addAccount(){
+  const u=document.getElementById('accUsername').value.trim();
+  const p=document.getElementById('accPassword').value.trim();
+  const r=document.getElementById('accRole').value;
+  const n=document.getElementById('accFullName').value.trim();
+  if(!u||!p){ showToast('Username and password required.','error'); return; }
+  if(accounts.find(a=>a.username===u)){ showToast('Username exists.','error'); return; }
+  accounts.push({username:u,password:p,role:r,fullName:n});
+  saveLocal(); renderAccounts();
+  ['accUsername','accPassword','accFullName'].forEach(id=>document.getElementById(id).value='');
+  showToast('Account created.','success');
+}
+function removeAccount(u){
+  if(u==='admin'){ showToast('Cannot remove admin.','error'); return; }
+  accounts=accounts.filter(a=>a.username!==u);
+  saveLocal(); renderAccounts();
+}
+function renderAccounts(){
+  const tbody=document.getElementById('accountsTable');
+  if(!tbody) return;
+  tbody.innerHTML='';
+  accounts.forEach(a=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><span class="badge-id">${a.username}</span></td><td>${a.fullName||''}</td>
+      <td><span class="pill ${a.role==='admin'?'pill-admin':'pill-verifier'}">${a.role}</span></td>
+      <td><button class="btn btn-danger btn-xs" onclick="removeAccount('${a.username}')">Del</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+async function syncAccountsToSheet(){
+  if(!GAS_URL){ showToast('No Apps Script URL set.','error'); return; }
+  try{ await gasRequest('saveAccounts',{accounts}); showToast('Accounts synced.','success'); }
+  catch(e){ showToast('Sync failed.','error'); }
+}
+async function loadAccountsFromSheet(){
+  if(!GAS_URL){ showToast('No Apps Script URL set.','error'); return; }
+  try{
+    const r=await gasRequest('getAccounts');
+    if(r&&r.accounts){ accounts=r.accounts; saveLocal(); renderAccounts(); showToast('Accounts loaded.','success'); }
+  }catch(e){ showToast('Load failed.','error'); }
+}
+
+/* ---------- SETUP / GAS ---------- */
+function saveGlobalSetup(){
+  GAS_URL = document.getElementById('gasUrl').value.trim();
+  saveLocal();
+  document.getElementById('setupSaved').textContent='✓ Saved';
+  setTimeout(()=>document.getElementById('setupSaved').textContent='',3000);
+}
+async function testConnection(){
+  GAS_URL = document.getElementById('gasUrl').value.trim();
+  const el=document.getElementById('connStatus');
+  el.textContent='Testing...'; el.style.color=getComputedStyle(document.documentElement).getPropertyValue('--muted');
+  try{
+    const r=await gasRequest('ping');
+    el.textContent='✓ Connected!'; el.style.color='var(--green)';
+    saveLocal();
+  }catch(e){ el.textContent='❌ Failed — check URL'; el.style.color='var(--red)'; }
+}
+
+/* ---------- GAS BRIDGE ---------- */
+async function gasRequest(action,payload={}){
+  if(!GAS_URL) throw new Error('No GAS URL');
+  const res=await fetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action,...payload})});
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  const txt=await res.text();
+  try{ return JSON.parse(txt); }catch(e){ return{raw:txt}; }
+}
+
+async function loadAttendanceFromSheet(silent=false){
+  if(!GAS_URL||!activeEventId) return;
+  if(!silent) showToast('Refreshing...','');
+  try{
+    const r=await gasRequest('getAttendance',{eventId:activeEventId});
+    if(r&&r.logs){ logs[activeEventId]=r.logs; saveLocal(); renderAttendance(); renderDashboard(); renderFines(); if(!silent) showToast('Refreshed.','success'); }
+  }catch(e){ if(!silent) showToast('Refresh failed.','error'); }
+}
+
+async function syncMembersToSheet(){
+  if(!GAS_URL){ showToast('No Apps Script URL set.','error'); return; }
+  try{ await gasRequest('saveMembers',{members}); showToast('Roster synced.','success'); }
+  catch(e){ showToast('Sync failed.','error'); }
+}
+async function loadMembersFromSheet(){
+  if(!GAS_URL){ showToast('No Apps Script URL set.','error'); return; }
+  try{
+    const r=await gasRequest('getMembers');
+    if(r&&r.members){ members=r.members; saveLocal(); renderMembers(); showToast('Roster loaded.','success'); }
+  }catch(e){ showToast('Load failed.','error'); }
+}
+
+/* ---------- ID CARDS ---------- */
+function generateAllIDQRs(){
+  const grid=document.getElementById('idCardGrid');
+  if(!grid) return;
+  grid.innerHTML='';
+  if(members.length===0){ grid.innerHTML='<div class="empty-state">No members yet.</div>'; return; }
+  const org=(localStorage.getItem('ot_orgname')||'Organization').toUpperCase();
+  members.forEach(m=>{
+    const wrap=document.createElement('div');
+    wrap.style.cssText='display:inline-block;vertical-align:top;';
+    const qrId='qr_'+m.id.replace(/\W/g,'_');
+    wrap.innerHTML=`
+      <div class="idcard" style="max-width:220px;">
+        <div class="org">${org}</div>
+        <div class="name">${m.name.toUpperCase()}</div>
+        <div class="meta">${m.section||''}</div>
+        <div class="meta">${m.contact||''}</div>
+        <div class="idnum">ID: ${m.id}</div>
+        <div class="qr-embed" id="${qrId}" style="width:72px;height:72px;overflow:hidden;"></div>
+      </div>`;
+    grid.appendChild(wrap);
+    setTimeout(()=>{ new QRCode(document.getElementById(qrId),{text:m.id,width:68,height:68,colorDark:'#1B2A4A',colorLight:'#fff'}); },50);
+  });
+}
+function printIDCards(){ generateAllIDQRs(); setTimeout(()=>window.print(),600); }
+
+/* ---------- PRINT ---------- */
+function printAttendance(){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('print-target'));
+  document.getElementById('tab-attendance').classList.add('print-target');
+  window.print();
+}
+function printFines(){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('print-target'));
+  document.getElementById('tab-fines').classList.add('print-target');
+  window.print();
+}
+
+/* ---------- EXPORTS ---------- */
+function exportAttendance(){
+  const ev=getActiveEvent();
+  const data=members.map(m=>{
+    const{l,status,late,noCheckout,fine}=computeRecord(m);
+    return{'Event':ev?ev.name:'','Date':ev?ev.date:'','Student ID':m.id,'Name':m.name,'Section':m.section,
+      'AM Log In':l.amIn||'','AM Log Out':l.amOut||'','PM Log In':l.pmIn||'','PM Log Out':l.pmOut||'',
+      'Status':status,'Late':late?'Yes':'No','No Log Out':noCheckout?'Yes':'No','Fine (₱)':fine};
+  });
+  const ws=XLSX.utils.json_to_sheet(data); const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Attendance');
+  XLSX.writeFile(wb,`Attendance_${ev?ev.date:'event'}.xlsx`);
+}
+function exportFines(){
+  const ev=getActiveEvent();
+  const data=[];
+  members.forEach(m=>{
+    const{status,late,noCheckout,fine}=computeRecord(m);
+    if(fine>0) data.push({'Event':ev?ev.name:'','Date':ev?ev.date:'','Student ID':m.id,'Name':m.name,'Fine (₱)':fine,'Paid':finesPaid[activeEventId+'_'+m.id]?'Yes':'No'});
+  });
+  const ws=XLSX.utils.json_to_sheet(data); const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Fines');
+  XLSX.writeFile(wb,`Fines_${ev?ev.date:'event'}.xlsx`);
+}
+
+/* ---------- DANGER ZONE ---------- */
+function clearAllLogs(){ openModal('Clear All Logs','Clear ALL attendance logs for all events?',()=>{ logs={}; saveLocal(); renderAttendance(); renderDashboard(); renderFines(); showToast('Logs cleared.',''); }); }
+function resetEverything(){ openModal('Reset Everything','Reset all local data?',()=>{ localStorage.clear(); location.reload(); }); }
+
+/* ---------- MODAL ---------- */
+let _modalCb=null;
+function openModal(title,body,cb){
+  document.getElementById('modalTitle').textContent=title;
+  document.getElementById('modalBody').textContent=body;
+  _modalCb=cb;
+  document.getElementById('confirmModal').classList.add('open');
+  document.getElementById('modalConfirmBtn').onclick=()=>{ closeModal(); if(_modalCb)_modalCb(); };
+}
+function closeModal(){ document.getElementById('confirmModal').classList.remove('open'); }
+document.getElementById('confirmModal').addEventListener('click',e=>{ if(e.target===document.getElementById('confirmModal')) closeModal(); });
+document.getElementById('newEventModal').addEventListener('click',e=>{ if(e.target===document.getElementById('newEventModal')) closeNewEventModal(); });
+document.getElementById('newEvMode').addEventListener('change',function(){ document.getElementById('newEvPmRow').style.display=this.value==='AM_ONLY'?'none':''; });
+
+/* ---------- TOAST ---------- */
+function showToast(msg,type=''){
+  const c=document.getElementById('toastContainer');
+  const t=document.createElement('div');
+  t.className='toast '+(type==='success'?'success':type==='error'?'error':type==='warning'?'warning':'');
+  t.textContent=msg; c.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),300); },3000);
+}
+
+/* ---------- MEMBERS TAB (inside setup) - register UI references ---------- */
+// Members are managed from Setup tab - we embed a lightweight members section
+// Note: The member table is referenced from the events tab area
+// Simple inline member manage inside admin
+window.addEventListener('load',()=>{
+  loadLocal();
+  // inject member management into admin tab
+  const adminTab=document.getElementById('tab-admin');
+  if(adminTab){
+    const memberSection=document.createElement('div');
+    memberSection.innerHTML=`
+      <h2 class="section-title" style="margin-bottom:14px;">Member Roster</h2>
+      <div class="card">
+        <div class="grid2">
+          <div>
+            <label>Student ID</label><input id="regId" type="text" placeholder="2023-00456">
+            <label>Full Name</label><input id="regName" type="text" placeholder="Juan Dela Cruz">
+          </div>
+          <div>
+            <label>Section / Dept</label><input id="regSection" type="text" placeholder="BSIT 3A">
+            <label>Contact</label><input id="regContact" type="text" placeholder="09171234567">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-sm" onclick="registerMember()">Add Member</button>
+          <button class="btn btn-ghost btn-sm" onclick="document.getElementById('csvImport').click()">Import CSV/Excel</button>
+          <input type="file" id="csvImport" accept=".csv,.xlsx" style="display:none" onchange="importMembers(event)">
+          <button class="btn btn-navy btn-sm" onclick="syncMembersToSheet()">Sync to Sheet</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadMembersFromSheet()">Load from Sheet</button>
+        </div>
+        <div class="table-wrap" style="margin-top:12px;">
+          <table><thead><tr><th>ID</th><th>Name</th><th>Section</th><th>Contact</th><th></th></tr></thead><tbody id="memberTable"></tbody></table>
+        </div>
+        <div style="margin-top:8px;"><span id="memberCount" style="font-size:.75rem;color:var(--muted);"></span></div>
+      </div>`;
+    adminTab.insertBefore(memberSection, adminTab.querySelector('.card'));
+    renderMembers();
+  }
+});
+</script>
+
+</body>
+</html>
